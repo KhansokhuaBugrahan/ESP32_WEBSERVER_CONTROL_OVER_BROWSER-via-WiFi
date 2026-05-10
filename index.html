@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>User Control Panel</title>
+        <link rel="icon" type="image/png" href="/favicon.png">      
+    </head>
+
+    <body>
+        <style>
+           .buttonStyle{
+            background-color:red;
+            border:  5px solid red;
+            border-radius: 7px;
+           }
+        </style>  
+
+        <script>
+            function sendRequest()
+            {
+                let currentState = document.getElementById('state').innerText;
+                
+                    if(currentState == "LED ON")
+                    {
+                        fetch('http://ledpanel.local/led/off')
+                        .then(response=>response.text())
+                        .then(responseState=>{
+								responseState = responseState.trim();
+                                if(responseState == "LED OFF")
+                                {
+                                    document.getElementById('state').innerText = responseState;
+                                    document.getElementsByClassName('buttonStyle')[0].style.backgroundColor = "red";
+                                    document.getElementsByClassName('buttonStyle')[0].style.borderColor = "red";                                
+                                }                                                            
+                            })
+                                                                                 
+                    }
+                    else if(currentState == "LED OFF")
+                    {
+                       
+                        fetch('http://ledpanel.local/led/on')
+                        .then(response=>response.text())
+                        .then(responseState=>{
+								responseState = responseState.trim();
+                                if(responseState == "LED ON")
+                                {
+                                   document.getElementById('state').innerText = responseState;
+                                   document.getElementsByClassName('buttonStyle')[0].style.backgroundColor = "greenyellow";
+                                   document.getElementsByClassName('buttonStyle')[0].style.borderColor = "greenyellow";                             
+                                }
+                               
+                           })
+                           
+                     
+                    }
+                    
+            }                                 
+			
+			
+						
+               function initFunc() {
+                    fetch('http://ledpanel.local/led/state')
+                    .then(response=>response.text())
+                    .then(ledStatus=>{
+                        
+                        if(ledStatus == "LED ON")
+                        {
+                            document.getElementById('state').innerHTML = "LED ON";
+                            document.getElementsByClassName('buttonStyle')[0].style.backgroundColor = "greenyellow";
+                            document.getElementsByClassName('buttonStyle')[0].style.borderColor = "greenyellow";
+
+                        }
+                        else if(ledStatus == "LED OFF")
+                        {
+                            document.getElementById('state').innerHTML = "LED OFF";
+                            document.getElementsByClassName('buttonStyle')[0].style.backgroundColor = "red";
+                            document.getElementsByClassName('buttonStyle')[0].style.borderColor = "red";
+                        }
+                    })
+                        .catch(error=>{
+
+                            document.getElementById('warning').innerHTML = "UNDEFINED BEHAVIOUR! Please refresh the PAGE!";
+
+                        })
+
+            
+                };
+						
+               				  document.addEventListener("DOMContentLoaded",initFunc );
+							  let eventSource;
+							  let lastHeartbeat = Date.now(); 
+			                  function startEvent(){
+								  
+								if(eventSource) eventSource.close();
+						        eventSource = new EventSource('http://ledpanel.local/events');
+			            	    lastHeartbeat = Date.now(); 
+                	    
+                	    
+                	  eventSource.onopen = function() {
+					    console.log("Bağlantı açıldı!");
+					    lastHeartbeat = Date.now();
+					    // Mesajı temizle ve butonları aç
+					    document.getElementById('warning').innerHTML = ""; 
+					   // document.getElementById('state').style.color = "green";
+					    initFunc();
+					};     
+                    eventSource.onmessage = function(e) {
+                      lastHeartbeat = Date.now(); // Nabız aldık, saati sıfırla
+    
+                        if(e.data === "ping") {
+                            console.log("Nabız alındı...");
+                            return; // Sadece nabızsa aşağıdaki işlemleri yapma
+    					}
+                    };
+                    
+                     eventSource.onerror = function() {
+					 eventSource.close();
+                     setTimeout(startEvent, 3000);
+                  	};
+                  	document.addEventListener("visibilitychange", () => {
+				    if (document.visibilityState === 'visible') {
+				        console.log("Kullanıcı geri geldi, bağlantı tazeleniyor...");
+				        startEvent(); // Fonksiyonunu çağırıp her şeyi resetle
+				        initFunc();
+				    }
+				});
+
+                  }
+                  startEvent();
+
+                 
+                    setInterval(()=> {
+                        const diff = (Date.now() - lastHeartbeat ) / 1000;
+
+                        if(diff > 5 )
+                        {
+                            document.getElementById('warning').innerHTML = "DISCONNECTED! Trying to RECONNECT...";           
+                            document.getElementsByClassName('buttonStyle')[0].style.backgroundColor = "gray";
+                            document.getElementsByClassName('buttonStyle')[0].style.borderColor = "gray";                   
+                        }
+
+                    }, 2000)
+        </script>
+
+        <table>
+            <tr><th>LED STATE</th></tr>
+            <tr><td id="state">LED OFF</td><td><button class = "buttonStyle" type="button" onclick="sendRequest()">CHANGE</button></td><td id = "warning"></td></tr>
+        </table>
+		
+
+    </body>
+</html>
